@@ -1,0 +1,12 @@
+import {measureInventory,canAdmitUsage,transferStock,type ItemDefinition,type StockSnapshot,type TransferResult} from '@plasius/game-inventory';
+import cjs = require('@plasius/game-inventory');
+const catalogue: readonly ItemDefinition[]=[{kind:'part',units:1,stackLimit:10}];
+const source: StockSnapshot={owner:'warehouse',revision:0,capacity:2,stock:[{kind:'part',quantity:10}]};
+const destination: StockSnapshot={owner:'workshop',revision:0,capacity:2,stock:[]};
+const result: TransferResult=transferStock(catalogue,source,destination,{kind:'part',quantity:4,expectedSourceRevision:0,expectedDestinationRevision:0});
+const measure=measureInventory(catalogue,source.stock,source.capacity);
+const admitted: boolean=canAdmitUsage(measure.used,measure.used,measure.capacity);
+const commonMeasure: typeof measure=cjs.measureInventory(catalogue,source.stock,source.capacity);
+if(result.ok){const stock: StockSnapshot=result.destination;void stock;}
+else{const reason: string=result.reason;void reason;}
+void admitted;void commonMeasure;

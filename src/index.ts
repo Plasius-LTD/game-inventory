@@ -1,0 +1,177 @@
+/** Hard bounds keep work proportional to types/rows, never quantity or space. */
+export const INVENTORY_LIMITS = Object.freeze({
+  maxTypes: 256, maxRows: 256, maxIdLength: 80, maxQuantity: 1_000_000,
+  maxUnits: 1024, maxStackLimit: 1_000_000,
+});
+
+/** Host-supplied size and stacking policy for one opaque item type. */
+export interface ItemDefinition { readonly kind: string; readonly units: number; readonly stackLimit: number }
+/** Quantity of one type; repeated rows combine before measurement. */
+export interface StockRow { readonly kind: string; readonly quantity: number }
+/** Bounded aggregate for one type, not an allocated per-slot layout. */
+export interface TypeMeasure extends StockRow { readonly stacks: number; readonly used: number }
+/** Immutable space accounting; free space is clamped at zero when overfull. */
+export interface InventoryMeasure {
+  readonly capacity: number; readonly used: number; readonly free: number;
+  readonly overfull: boolean; readonly byType: readonly TypeMeasure[];
+}
+/** Caller-owned authoritative stock snapshot; an owner ID is not authorization. */
+export interface StockSnapshot {
+  readonly owner: string; readonly revision: number; readonly capacity: number;
+  readonly stock: readonly StockRow[];
+}
+/** Revision-fenced stock movement; the host must atomically commit both results. */
+export interface TransferRequest {
+  readonly kind: string; readonly quantity: number;
+  readonly expectedSourceRevision: number; readonly expectedDestinationRevision: number;
+}
+/** Controlled policy failure, without input values or a partially changed snapshot. */
+export type TransferFailureReason = 'same-owner' | 'stale-revision' | 'revision-exhausted'
+  | 'insufficient-stock' | 'quantity-limit' | 'capacity';
+/** Pure transition result; no storage, actor authority or distributed ACID is implied. */
+export type TransferResult = Readonly<{ ok: false; reason: TransferFailureReason }>
+  | Readonly<{ ok: true; source: StockSnapshot; destination: StockSnapshot }>;
+
+/** Canonical structural-input error deliberately omits the rejected input. */
+export class InventoryInputError extends Error {
+  readonly code = 'INVALID_INVENTORY_INPUT';
+  constructor() { super('Invalid inventory input.'); this.name = 'InventoryInputError'; }
+}
+
+const invalid = (): never => { throw new InventoryInputError(); };
+const natural = (value: unknown): value is number => typeof value === 'number'
+  && Number.isSafeInteger(value) && value >= 0;
+
+function bounded(value: unknown, maximum: number, minimum = 0): number {
+  if (!natural(value) || value < minimum || value > maximum) return invalid();
+  return value;
+}
+
+function token(value: unknown): string {
+  if (typeof value !== 'string' || value.length < 1 || value.length > INVENTORY_LIMITS.maxIdLength
+    || !/^[A-Za-z0-9]/u.test(value) || /[^A-Za-z0-9:._-]/u.test(value)) return invalid();
+  return value;
+}
+
+// Inspect descriptors instead of invoking input accessors, inherited fields or iterators.
+function dataRecord(value: unknown, keys: readonly string[]): Record<string, unknown> {
+  try {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return invalid();
+    const ownKeys = Reflect.ownKeys(value);
+    if (ownKeys.length !== keys.length || ownKeys.some(key => typeof key !== 'string' || !keys.includes(key))) return invalid();
+    const result = Object.create(null) as Record<string, unknown>;
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !Object.hasOwn(descriptor, 'value')) return invalid();
+      result[key] = descriptor.value;
+    }
+    return result;
+  } catch { return invalid(); }
+}
+
+function dataRows(value: unknown, maximum: number): unknown[] {
+  try {
+    if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return invalid();
+    const length = bounded(Object.getOwnPropertyDescriptor(value, 'length')?.value, maximum);
+    if (Reflect.ownKeys(value).length !== length + 1) return invalid();
+    const result: unknown[] = [];
+    for (let index = 0; index < length; index++) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !Object.hasOwn(descriptor, 'value')) return invalid();
+      result.push(descriptor.value);
+    }
+    return result;
+  } catch { return invalid(); }
+}
+
+function definitions(input: unknown): Map<string, ItemDefinition> {
+  const result = new Map<string, ItemDefinition>();
+  for (const value of dataRows(input, INVENTORY_LIMITS.maxTypes)) {
+    const row = dataRecord(value, ['kind', 'units', 'stackLimit']);
+    const kind = token(row.kind);
+    if (result.has(kind)) return invalid();
+    result.set(kind, {
+      kind, units: bounded(row.units, INVENTORY_LIMITS.maxUnits, 1),
+      stackLimit: bounded(row.stackLimit, INVENTORY_LIMITS.maxStackLimit, 1),
+    });
+  }
+  return result;
+}
+
+function quantities(input: unknown, types: ReadonlyMap<string, ItemDefinition>): Map<string, number> {
+  const result = new Map<string, number>();
+  for (const value of dataRows(input, INVENTORY_LIMITS.maxRows)) {
+    const row = dataRecord(value, ['kind', 'quantity']), kind = token(row.kind);
+    if (!types.has(kind)) return invalid();
+    const total = (result.get(kind) ?? 0) + bounded(row.quantity, INVENTORY_LIMITS.maxQuantity);
+    if (total > INVENTORY_LIMITS.maxQuantity) return invalid();
+    result.set(kind, total);
+  }
+  return result;
+}
+
+const compare = (a: { kind: string }, b: { kind: string }) => a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0;
+
+function measure(types: ReadonlyMap<string, ItemDefinition>, stock: ReadonlyMap<string, number>, capacity: number): InventoryMeasure {
+  const byType: TypeMeasure[] = [];
+  let used = 0;
+  for (const [kind, quantity] of stock) {
+    if (quantity === 0) continue;
+    const definition = types.get(kind)!;
+    const stacks = Math.ceil(quantity / definition.stackLimit), units = stacks * definition.units;
+    used += units;
+    byType.push(Object.freeze({ kind, quantity, stacks, used: units }));
+  }
+  // The validated bounds prove used <=256*1,000,000*1024, below MAX_SAFE_INTEGER.
+  return Object.freeze({ capacity, used, free: Math.max(0, capacity - used), overfull: used > capacity, byType: Object.freeze(byType.sort(compare)) });
+}
+
+/** Measure typed stacks with caller-supplied policy; never mix types or allocate per item. */
+export function measureInventory(catalogue: readonly ItemDefinition[], stock: readonly StockRow[], capacity: number): InventoryMeasure {
+  const admittedCapacity = bounded(capacity, Number.MAX_SAFE_INTEGER), types = definitions(catalogue);
+  return measure(types, quantities(stock, types), admittedCapacity);
+}
+
+/** Allow fitting or non-increasing usage, including grandfathered overfull inventories. */
+export function canAdmitUsage(previousUsed: number, nextUsed: number, capacity: number): boolean {
+  return natural(previousUsed) && natural(nextUsed) && natural(capacity)
+    && (nextUsed <= capacity || nextUsed <= previousUsed);
+}
+
+interface ParsedSnapshot { owner: string; revision: number; capacity: number; stock: Map<string, number> }
+
+function snapshot(input: unknown, types: ReadonlyMap<string, ItemDefinition>): ParsedSnapshot {
+  const row = dataRecord(input, ['owner', 'revision', 'capacity', 'stock']);
+  return { owner: token(row.owner), revision: bounded(row.revision, Number.MAX_SAFE_INTEGER),
+    capacity: bounded(row.capacity, Number.MAX_SAFE_INTEGER), stock: quantities(row.stock, types) };
+}
+
+function immutableSnapshot(value: ParsedSnapshot): StockSnapshot {
+  const stock: StockRow[] = [];
+  for (const [kind, quantity] of value.stock) if (quantity > 0) stock.push(Object.freeze({ kind, quantity }));
+  return Object.freeze({ owner: value.owner, revision: value.revision + 1, capacity: value.capacity, stock: Object.freeze(stock.sort(compare)) });
+}
+
+const failure = (reason: TransferFailureReason): TransferResult => Object.freeze({ ok: false as const, reason });
+
+/** Compute both fenced snapshots atomically in memory; the host owns authorization and durable commit. */
+export function transferStock(catalogue: readonly ItemDefinition[], source: StockSnapshot, destination: StockSnapshot, command: TransferRequest): TransferResult {
+  const types = definitions(catalogue), from = snapshot(source, types), to = snapshot(destination, types);
+  const request = dataRecord(command, ['kind', 'quantity', 'expectedSourceRevision', 'expectedDestinationRevision']);
+  const kind = token(request.kind), quantity = bounded(request.quantity, INVENTORY_LIMITS.maxQuantity, 1);
+  if (!types.has(kind)) return invalid();
+  const expectedFrom = bounded(request.expectedSourceRevision, Number.MAX_SAFE_INTEGER);
+  const expectedTo = bounded(request.expectedDestinationRevision, Number.MAX_SAFE_INTEGER);
+  if (from.owner === to.owner) return failure('same-owner');
+  if (from.revision !== expectedFrom || to.revision !== expectedTo) return failure('stale-revision');
+  if (from.revision === Number.MAX_SAFE_INTEGER || to.revision === Number.MAX_SAFE_INTEGER) return failure('revision-exhausted');
+  const available = from.stock.get(kind) ?? 0, nextQuantity = (to.stock.get(kind) ?? 0) + quantity;
+  if (available < quantity) return failure('insufficient-stock');
+  if (nextQuantity > INVENTORY_LIMITS.maxQuantity) return failure('quantity-limit');
+  const previousUsed = measure(types, to.stock, to.capacity).used;
+  from.stock.set(kind, available - quantity); to.stock.set(kind, nextQuantity);
+  if (!canAdmitUsage(previousUsed, measure(types, to.stock, to.capacity).used, to.capacity)) return failure('capacity');
+  return Object.freeze({ ok: true as const, source: immutableSnapshot(from), destination: immutableSnapshot(to) });
+}

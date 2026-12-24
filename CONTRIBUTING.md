@@ -1,12 +1,12 @@
 # Contributing
 
-Use Node24 (see .nvmrc) and npm. Follow AGENTS.md, WORKFLOW.md, NFR.md,
+Use Node 24 (see .nvmrc) and npm. Follow AGENTS.md, WORKFLOW.md, NFR.md,
 FLAGS_AND_CAPABILITIES.md and RETROSPECTIVE_RULES.md. Open and claim the tracked
 Task before implementation. Keep public APIs stable and implementations small.
 
 Use the package scripts documented in README. Add requirement-driven tests,
 strict types, dual-module/installed-archive consumers and every runtime file in
-combined LCOV, with80%+ coverage. Retain all privacy, security, packaging and
+combined LCOV, with 80%+ coverage. Retain all privacy, security, packaging and
 release gates. No invented passing status or local usable publication.
 
 Follow CODE_OF_CONDUCT.md and SECURITY.md. The project is Apache-2.0; contributors
