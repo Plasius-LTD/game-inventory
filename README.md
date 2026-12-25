@@ -1,11 +1,12 @@
 # @plasius/game-inventory
 
 Node 24+ typed-stock measurement, capacity admission and atomic transfer rules.
-Implementation is tracked in [Task 1](https://github.com/Plasius-LTD/game-inventory/issues/1).
-Verified public release: **0.0.1**, published through the owning repository's
-[main/production CD](https://github.com/Plasius-LTD/game-inventory/actions/runs/51764084531).
+Implementation is tracked in [Task1](https://github.com/Plasius-LTD/game-inventory/issues/1)
+and [Task6](https://github.com/Plasius-LTD/game-inventory/issues/6).
+Verified public release: **0.1.0**, published through the owning repository's
+[main/production CD](https://github.com/Plasius-LTD/game-inventory/actions/runs/51770345390).
 Registry bytes, signatures/provenance, installed ESM/CJS/types and independent
-consumers are verified. Install `@plasius/game-inventory@0.0.1`; do not consume
+consumers are verified. Install `@plasius/game-inventory@0.1.0`; do not consume
 registration markers or candidate archives. See [the release record](docs/adrs/0002-pipeline-archive-registration.md).
 
 The caller supplies item types, stack limits, size units, capacity and opaque
@@ -13,11 +14,10 @@ owners. The library owns generic bounded arithmetic and stock transitions;
 applications own authorization, balance, persistence transactions and prose.
 No renderer, React, speech, currency, network or identity provider dependency.
 
-## Unreleased atomic exchange
+## Atomic exchange
 
-Task6 adds `exchangeStock` and `ExchangeRequest`/`StockMove`. Use this API only
-after its normal CI/CD and registry qualification;0.0.1 remains the verified
-release above. It accepts1–256 moves `{kind,quantity,from:'source'|'destination'}`
+Release0.1.0 adds verified `exchangeStock` and `ExchangeRequest`/`StockMove`.
+It accepts1–256 moves `{kind,quantity,from:'source'|'destination'}`
 and expected source/destination revisions. Gross outgoing stock must exist at
 the start; incoming goods cannot fund an impossible delivery. Final net stock
 and both final capacities are checked together, enabling a valid swap between
