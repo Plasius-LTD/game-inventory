@@ -33,4 +33,15 @@ for(const [moduleName,api] of [['ESM',esm],['CJS',cjs]]){
     assert.equal(api.canAdmitUsage(result.used,result.used,1),true);
     assert.throws(()=>api.measureInventory(catalogue,[{kind:'unknown',quantity:0}],1),api.InventoryInputError);
   });
+  test(`${moduleName}: two full work areas exchange goods without a transient overflow`,()=>{
+    const warehouse={owner:'warehouse',revision:2,capacity:5,stock:[{kind:'device',quantity:1}]};
+    const workshop={owner:'workshop',revision:8,capacity:5,stock:[{kind:'fastener',quantity:400}]};
+    const before=structuredClone({warehouse,workshop});
+    const result=api.exchangeStock(catalogue,warehouse,workshop,{moves:[{kind:'device',quantity:1,from:'source'},{kind:'fastener',quantity:400,from:'destination'}],expectedSourceRevision:2,expectedDestinationRevision:8});
+    assert.equal(result.ok,true);if(!result.ok)return;
+    assert.equal(result.source.revision,3);assert.equal(result.destination.revision,9);
+    assert.equal(api.measureInventory(catalogue,result.source.stock,5).used,4);
+    assert.equal(api.measureInventory(catalogue,result.destination.stock,5).used,5);
+    assert.deepEqual({warehouse,workshop},before);
+  });
 }
