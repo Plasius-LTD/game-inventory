@@ -38,6 +38,11 @@ export type TransferFailureReason = 'same-owner' | 'stale-revision' | 'revision-
 /** Pure transition result; no storage, actor authority or distributed ACID is implied. */
 export type TransferResult = Readonly<{ ok: false; reason: TransferFailureReason }>
   | Readonly<{ ok: true; source: StockSnapshot; destination: StockSnapshot }>;
+/** Owners violating the first failing exchange constraint; no identifiers are reflected. */
+export type StockParty = 'source' | 'destination' | 'both';
+/** Additive diagnostics; legacy movement APIs retain their exact result shapes. */
+export type ExchangeAssessment = Extract<TransferResult, { ok: true }>
+  | Readonly<{ ok: false; reason: TransferFailureReason; party: StockParty }>;
 
 /** Canonical structural-input error deliberately omits the rejected input. */
 export class InventoryInputError extends Error {
@@ -162,29 +167,43 @@ function immutableSnapshot(value: ParsedSnapshot): StockSnapshot {
 }
 
 const failure = (reason: TransferFailureReason): TransferResult => Object.freeze({ ok: false as const, reason });
+const assessedFailure = (reason: TransferFailureReason, source: boolean, destination: boolean): ExchangeAssessment =>
+  Object.freeze({ ok: false as const, reason, party: source ? destination ? 'both' : 'source' : 'destination' });
+const legacyResult = (result: ExchangeAssessment): TransferResult => result.ok ? result : failure(result.reason);
+
+function lacksStock(stock: ReadonlyMap<string, number>, outgoing: ReadonlyMap<string, number>): boolean {
+  for (const [kind, quantity] of outgoing) if ((stock.get(kind) ?? 0) < quantity) return true;
+  return false;
+}
 
 function executeExchange(types: ReadonlyMap<string, ItemDefinition>, from: ParsedSnapshot, to: ParsedSnapshot,
-  moves: readonly StockMove[], expectedFrom: number, expectedTo: number): TransferResult {
-  if (from.owner === to.owner) return failure('same-owner');
-  if (from.revision !== expectedFrom || to.revision !== expectedTo) return failure('stale-revision');
-  if (from.revision === Number.MAX_SAFE_INTEGER || to.revision === Number.MAX_SAFE_INTEGER) return failure('revision-exhausted');
+  moves: readonly StockMove[], expectedFrom: number, expectedTo: number): ExchangeAssessment {
+  if (from.owner === to.owner) return assessedFailure('same-owner', true, true);
+  const staleFrom = from.revision !== expectedFrom, staleTo = to.revision !== expectedTo;
+  if (staleFrom || staleTo) return assessedFailure('stale-revision', staleFrom, staleTo);
+  const exhaustedFrom = from.revision === Number.MAX_SAFE_INTEGER, exhaustedTo = to.revision === Number.MAX_SAFE_INTEGER;
+  if (exhaustedFrom || exhaustedTo) return assessedFailure('revision-exhausted', exhaustedFrom, exhaustedTo);
   const outgoingFrom = new Map<string, number>(), outgoingTo = new Map<string, number>();
   for (const move of moves) {
     const outgoing = move.from === 'source' ? outgoingFrom : outgoingTo;
     outgoing.set(move.kind, (outgoing.get(move.kind) ?? 0) + move.quantity);
   }
   // At most256 bounded moves sum to256,000,000, safely below MAX_SAFE_INTEGER.
-  for (const [kind, quantity] of outgoingFrom) if ((from.stock.get(kind) ?? 0) < quantity) return failure('insufficient-stock');
-  for (const [kind, quantity] of outgoingTo) if ((to.stock.get(kind) ?? 0) < quantity) return failure('insufficient-stock');
+  const missingFrom = lacksStock(from.stock, outgoingFrom), missingTo = lacksStock(to.stock, outgoingTo);
+  if (missingFrom || missingTo) return assessedFailure('insufficient-stock', missingFrom, missingTo);
   const previousFrom = measure(types, from.stock, from.capacity).used, previousTo = measure(types, to.stock, to.capacity).used;
+  let limitedFrom = false, limitedTo = false;
   for (const kind of new Set([...outgoingFrom.keys(), ...outgoingTo.keys()])) {
     const nextFrom = (from.stock.get(kind) ?? 0) - (outgoingFrom.get(kind) ?? 0) + (outgoingTo.get(kind) ?? 0);
     const nextTo = (to.stock.get(kind) ?? 0) - (outgoingTo.get(kind) ?? 0) + (outgoingFrom.get(kind) ?? 0);
-    if (nextFrom > INVENTORY_LIMITS.maxQuantity || nextTo > INVENTORY_LIMITS.maxQuantity) return failure('quantity-limit');
+    limitedFrom ||= nextFrom > INVENTORY_LIMITS.maxQuantity;
+    limitedTo ||= nextTo > INVENTORY_LIMITS.maxQuantity;
     from.stock.set(kind, nextFrom); to.stock.set(kind, nextTo);
   }
-  if (!canAdmitUsage(previousFrom, measure(types, from.stock, from.capacity).used, from.capacity)
-    || !canAdmitUsage(previousTo, measure(types, to.stock, to.capacity).used, to.capacity)) return failure('capacity');
+  if (limitedFrom || limitedTo) return assessedFailure('quantity-limit', limitedFrom, limitedTo);
+  const overFrom = !canAdmitUsage(previousFrom, measure(types, from.stock, from.capacity).used, from.capacity);
+  const overTo = !canAdmitUsage(previousTo, measure(types, to.stock, to.capacity).used, to.capacity);
+  if (overFrom || overTo) return assessedFailure('capacity', overFrom, overTo);
   return Object.freeze({ ok: true as const, source: immutableSnapshot(from), destination: immutableSnapshot(to) });
 }
 
@@ -196,11 +215,16 @@ export function transferStock(catalogue: readonly ItemDefinition[], source: Stoc
   if (!types.has(kind)) return invalid();
   const expectedFrom = bounded(request.expectedSourceRevision, Number.MAX_SAFE_INTEGER);
   const expectedTo = bounded(request.expectedDestinationRevision, Number.MAX_SAFE_INTEGER);
-  return executeExchange(types, from, to, [{ kind, quantity, from: 'source' }], expectedFrom, expectedTo);
+  return legacyResult(executeExchange(types, from, to, [{ kind, quantity, from: 'source' }], expectedFrom, expectedTo));
 }
 
 /** Assess net final stock/capacity for a bounded bidirectional exchange; never commit a partial result. */
 export function exchangeStock(catalogue: readonly ItemDefinition[], source: StockSnapshot, destination: StockSnapshot, command: ExchangeRequest): TransferResult {
+  return legacyResult(assessExchangeStock(catalogue, source, destination, command));
+}
+
+/** Assess both owners in the first failing category; never expose a partial snapshot or commit. */
+export function assessExchangeStock(catalogue: readonly ItemDefinition[], source: StockSnapshot, destination: StockSnapshot, command: ExchangeRequest): ExchangeAssessment {
   const types = definitions(catalogue), from = snapshot(source, types), to = snapshot(destination, types);
   const request = dataRecord(command, ['moves', 'expectedSourceRevision', 'expectedDestinationRevision']);
   const expectedFrom = bounded(request.expectedSourceRevision, Number.MAX_SAFE_INTEGER);

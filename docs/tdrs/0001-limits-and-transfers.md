@@ -30,3 +30,12 @@ bounded stock before netting; there is no borrowed incoming stock. Each final
 type remains at most1,000,000. Check both final capacities and increment both
 revisions once. This is an additive API with no runtime dependency or new host
 balance default; single-transfer results retain their existing contract.
+
+## Owner-specific assessment
+
+Assess both owners within the first failing category before returning a failure.
+The additive `assessExchangeStock` result identifies source, destination or both;
+legacy APIs project the same failure back to their original exact shape.
+Quantity-limit assessment visits all bounded changed types to identify both
+owners even when they exceed limits on different rows. Detached internal maps
+may be assessed, but no snapshot is exposed until every check succeeds.

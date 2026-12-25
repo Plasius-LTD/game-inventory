@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Add owner-specific `assessExchangeStock` failures through the shared atomic
+  executor, preserving exact legacy movement results and bounded validation.
+
 - Record verified0.1.0 OIDC publication, exact registry/provenance/consumer
   qualification and preserved released0.0.1 single-transfer compatibility.
 ## [0.1.0] - 2026-12-25
