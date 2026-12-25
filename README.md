@@ -13,6 +13,18 @@ owners. The library owns generic bounded arithmetic and stock transitions;
 applications own authorization, balance, persistence transactions and prose.
 No renderer, React, speech, currency, network or identity provider dependency.
 
+## Unreleased atomic exchange
+
+Task6 adds `exchangeStock` and `ExchangeRequest`/`StockMove`. Use this API only
+after its normal CI/CD and registry qualification;0.0.1 remains the verified
+release above. It accepts1–256 moves `{kind,quantity,from:'source'|'destination'}`
+and expected source/destination revisions. Gross outgoing stock must exist at
+the start; incoming goods cannot fund an impossible delivery. Final net stock
+and both final capacities are checked together, enabling a valid swap between
+full packs. Failure changes neither owner; success increments each revision
+exactly once. Authorization, pricing and durable commit remain host-owned.
+See [ADR0003](docs/adrs/0003-atomic-stock-exchanges.md).
+
 ## Runtime API
 
 After a verified release, import the synchronous public functions:

@@ -21,3 +21,12 @@ neither input; detect revision overflow/replay. Hosts authorize and atomically
 compare-and-commit both snapshots; pure transition is not distributed ACID.
 Instance identities, currency, storage and model-generated commands are outside
 this engine. All callers must still validate/admit their own business actions.
+
+## Bidirectional exchange
+
+Moves use the existing maxRows256 bound and per-line positive maxQuantity.
+Gross outgoing totals are at most256,000,000 and must fit the initial owner's
+bounded stock before netting; there is no borrowed incoming stock. Each final
+type remains at most1,000,000. Check both final capacities and increment both
+revisions once. This is an additive API with no runtime dependency or new host
+balance default; single-transfer results retain their existing contract.

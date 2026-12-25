@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Add bounded atomic bidirectional `exchangeStock` with final-state capacity,
+  gross outgoing availability and one fenced revision increment per owner;
+  preserve `transferStock` through the same executor.
 - Record the verified 0.0.1 OIDC release, exact registry/consumer/provenance
   qualification and owner-authenticated rejection of the obsolete stage.
 ## [0.0.1] - 2026-12-25

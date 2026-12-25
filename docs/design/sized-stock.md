@@ -24,3 +24,13 @@ A second independent workshop/warehouse consumer exercises the packed and
 registry package in ESM,CJS and strict TypeScript. Public fixtures contain no
 private host identifiers. Real hosts compare their old/new measurement vectors
 before replacing their private algorithms with the verified release.
+
+## Atomic exchange extension (Task6)
+
+Add exchangeStock for1–256 bidirectional movements. Aggregate gross outgoing
+stock and require initial availability before computing final net stock. Assess
+both final capacities together, with the same overfull grandfathering, and return
+both immutable snapshots with one revision increment each or neither. Reuse the
+single-transfer executor; keep currency, authorization and durable commit in
+their owners. ADR0003 records the decision; released0.0.1 behavior is captured
+for single-transfer compatibility before the normal next release.
