@@ -2,11 +2,14 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 - Add owner-specific `assessExchangeStock` failures through the shared atomic
   executor, preserving exact legacy movement results and bounded validation.
 
 - Record verified0.1.0 OIDC publication, exact registry/provenance/consumer
   qualification and preserved released0.0.1 single-transfer compatibility.
+
 ## [0.1.0] - 2026-12-25
 
 - Add bounded atomic bidirectional `exchangeStock` with final-state capacity,
@@ -24,6 +27,7 @@
 - Qualify strict ESM/CJS/types and an independent installed warehouse consumer;
   retain the complete runtime inventory and all template release/privacy gates.
 
-[Unreleased]: https://github.com/Plasius-LTD/game-inventory/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Plasius-LTD/game-inventory/compare/v0.2.0...HEAD
 [0.0.1]: https://github.com/Plasius-LTD/game-inventory/releases/tag/v0.0.1
 [0.1.0]: https://github.com/Plasius-LTD/game-inventory/releases/tag/v0.1.0
+[0.2.0]: https://github.com/Plasius-LTD/game-inventory/releases/tag/v0.2.0
