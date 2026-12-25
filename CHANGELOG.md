@@ -2,9 +2,14 @@
 
 ## [Unreleased]
 
+## [0.0.1] - 2026-12-25
+
 - Reserve the verified first-registration stage and document the package-specific
   owner admission; all usable releases retain normal main/production OIDC CD.
 - Implement bounded sized/typed stock measurement, grandfathered capacity
   admission and immutable revision-fenced two-inventory transfers.
 - Qualify strict ESM/CJS/types and an independent installed warehouse consumer;
   retain the complete runtime inventory and all template release/privacy gates.
+
+[Unreleased]: https://github.com/Plasius-LTD/game-inventory/compare/v0.0.1...HEAD
+[0.0.1]: https://github.com/Plasius-LTD/game-inventory/releases/tag/v0.0.1
