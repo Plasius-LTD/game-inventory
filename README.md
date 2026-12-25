@@ -2,11 +2,12 @@
 
 Node 24+ typed-stock measurement, capacity admission and atomic transfer rules.
 Implementation is tracked in [Task1](https://github.com/Plasius-LTD/game-inventory/issues/1)
-and [Task6](https://github.com/Plasius-LTD/game-inventory/issues/6).
-Verified public release: **0.1.0**, published through the owning repository's
-[main/production CD](https://github.com/Plasius-LTD/game-inventory/actions/runs/51770345390).
+and [Task6](https://github.com/Plasius-LTD/game-inventory/issues/6), with assessment
+in [Task10](https://github.com/Plasius-LTD/game-inventory/issues/10).
+Verified public release: **0.2.0**, published through the owning repository's
+[main/production CD](https://github.com/Plasius-LTD/game-inventory/actions/runs/51829814041).
 Registry bytes, signatures/provenance, installed ESM/CJS/types and independent
-consumers are verified. Install `@plasius/game-inventory@0.1.0`; do not consume
+consumers are verified. Install `@plasius/game-inventory@0.2.0`; do not consume
 registration markers or candidate archives. See [the release record](docs/adrs/0002-pipeline-archive-registration.md).
 
 The caller supplies item types, stack limits, size units, capacity and opaque
@@ -23,8 +24,9 @@ the start; incoming goods cannot fund an impossible delivery. Final net stock
 and both final capacities are checked together, enabling a valid swap between
 full packs. Failure changes neither owner; success increments each revision
 exactly once. Authorization, pricing and durable commit remain host-owned.
+See [ADR0003](docs/adrs/0003-atomic-stock-exchanges.md).
 
-### Owner-specific assessment (unreleased)
+### Owner-specific assessment
 
 `assessExchangeStock` uses the same bounded executor and inputs as
 `exchangeStock`. Success returns the same immutable pair of snapshots. A
@@ -36,11 +38,12 @@ limit, then final capacity. Both owners are assessed within that category.
 No partial snapshot or supplied owner ID appears in a failure. Existing
 `exchangeStock` and `transferStock` retain their exact output shapes; callers
 opt into diagnostics explicitly. This does not authorize a trade or persist it.
-Consume this additive API only after its owning main/production CD release and
-registry/consumer qualification;0.1.0 remains the latest verified version here.
+Release 0.2.0 passed exact registry/provenance checks, ten installed archive and
+direct-registry consumer cases each, strict ESM/CJS types and full audits with
+zero vulnerabilities. Existing single-transfer and exchange results match their
+captured released baselines. No new staging or publishing-token path was used.
 See [Task10](https://github.com/Plasius-LTD/game-inventory/issues/10) and
 [the decision](docs/adrs/0004-owner-specific-assessment.md).
-See [ADR0003](docs/adrs/0003-atomic-stock-exchanges.md).
 
 ## Runtime API
 
