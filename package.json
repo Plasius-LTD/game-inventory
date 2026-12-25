@@ -1,6 +1,6 @@
 {
   "name": "@plasius/game-inventory",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Bounded typed-stock measurement, capacity admission and atomic transfer rules.",
   "type": "module",
   "sideEffects": false,
