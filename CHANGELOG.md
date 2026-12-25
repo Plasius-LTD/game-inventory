@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Record verified 0.2.0 OIDC publication, source-bound registry provenance,
+  owner-specific consumer qualification and exact legacy exchange compatibility.
+
 ## [0.2.0] - 2026-12-25
 
 - Add owner-specific `assessExchangeStock` failures through the shared atomic
