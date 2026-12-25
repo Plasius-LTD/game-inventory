@@ -6,6 +6,21 @@ const cjs=createRequire(import.meta.url)('@plasius/game-inventory');
 const catalogue=[{kind:'fastener',units:1,stackLimit:100},{kind:'device',units:5,stackLimit:1}];
 
 for(const [moduleName,api] of [['ESM',esm],['CJS',cjs]]){
+  test(`${moduleName}: workshop admission identifies affected owners without a partial delivery`,()=>{
+    const warehouse={owner:'warehouse',revision:0,capacity:0,stock:[{kind:'device',quantity:2}]};
+    const workshop={owner:'workshop',revision:0,capacity:4,stock:[]};
+    const command={moves:[{kind:'device',quantity:1,from:'source'}],expectedSourceRevision:0,expectedDestinationRevision:0};
+    const before=structuredClone({warehouse,workshop});
+    assert.deepEqual(api.assessExchangeStock(catalogue,warehouse,workshop,command),{ok:false,reason:'capacity',party:'destination'});
+    assert.deepEqual(api.exchangeStock(catalogue,warehouse,workshop,command),{ok:false,reason:'capacity'});
+    assert.deepEqual({warehouse,workshop},before);
+    const assembly=[{kind:'wire',units:1,stackLimit:100},{kind:'component',units:1,stackLimit:100}];
+    const a={owner:'assembly-a',revision:0,capacity:1,stock:[{kind:'wire',quantity:2}]};
+    const b={owner:'assembly-b',revision:0,capacity:1,stock:[{kind:'component',quantity:2}]};
+    const swap={...command,moves:[{kind:'wire',quantity:1,from:'source'},{kind:'component',quantity:1,from:'destination'}]};
+    const result=api.assessExchangeStock(assembly,a,b,swap);
+    assert.deepEqual(result,{ok:false,reason:'capacity',party:'both'});assert.ok(Object.isFrozen(result));
+  });
   test(`${moduleName}: a warehouse replenishes a workshop through the installed API`,()=>{
     const warehouse={owner:'warehouse',revision:3,capacity:10,stock:[{kind:'fastener',quantity:190},{kind:'device',quantity:1}]};
     const workshop={owner:'workshop',revision:11,capacity:3,stock:[{kind:'fastener',quantity:90}]};

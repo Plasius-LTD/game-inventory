@@ -23,6 +23,23 @@ the start; incoming goods cannot fund an impossible delivery. Final net stock
 and both final capacities are checked together, enabling a valid swap between
 full packs. Failure changes neither owner; success increments each revision
 exactly once. Authorization, pricing and durable commit remain host-owned.
+
+### Owner-specific assessment (unreleased)
+
+`assessExchangeStock` uses the same bounded executor and inputs as
+`exchangeStock`. Success returns the same immutable pair of snapshots. A
+controlled failure adds `party: 'source' | 'destination' | 'both'` to identify
+the owners violating the first failing constraint. Category order is same owner,
+stale revision, exhausted revision, gross stock availability, final quantity
+limit, then final capacity. Both owners are assessed within that category.
+
+No partial snapshot or supplied owner ID appears in a failure. Existing
+`exchangeStock` and `transferStock` retain their exact output shapes; callers
+opt into diagnostics explicitly. This does not authorize a trade or persist it.
+Consume this additive API only after its owning main/production CD release and
+registry/consumer qualification;0.1.0 remains the latest verified version here.
+See [Task10](https://github.com/Plasius-LTD/game-inventory/issues/10) and
+[the decision](docs/adrs/0004-owner-specific-assessment.md).
 See [ADR0003](docs/adrs/0003-atomic-stock-exchanges.md).
 
 ## Runtime API
