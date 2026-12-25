@@ -2,7 +2,11 @@
 
 Node 24+ typed-stock measurement, capacity admission and atomic transfer rules.
 Implementation is tracked in [Task 1](https://github.com/Plasius-LTD/game-inventory/issues/1).
-No usable registry version is released yet; do not consume a candidate or marker.
+Verified public release: **0.0.1**, published through the owning repository's
+[main/production CD](https://github.com/Plasius-LTD/game-inventory/actions/runs/51764084531).
+Registry bytes, signatures/provenance, installed ESM/CJS/types and independent
+consumers are verified. Install `@plasius/game-inventory@0.0.1`; do not consume
+registration markers or candidate archives. See [the release record](docs/adrs/0002-pipeline-archive-registration.md).
 
 The caller supplies item types, stack limits, size units, capacity and opaque
 owners. The library owns generic bounded arithmetic and stock transitions;

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Record the verified 0.0.1 OIDC release, exact registry/consumer/provenance
+  qualification and owner-authenticated rejection of the obsolete stage.
 ## [0.0.1] - 2026-12-25
 
 - Reserve the verified first-registration stage and document the package-specific
